@@ -13,21 +13,13 @@ async function main() {
   const contractAddress = await fairRide.getAddress();
   const networkInfo = await ethers.provider.getNetwork();
 
-  console.log("--------------------------------------------------");
-  console.log("FairRidePlatform berhasil di-deploy!");
-  console.log(`Network  : ${networkName}`);
-  console.log(`Chain ID : ${networkInfo.chainId}`);
-  console.log(`Address  : ${contractAddress}`);
-  console.log(`Policy   : ${await fairRide.getPlatformPolicy()}`);
-  console.log("--------------------------------------------------");
-
   const artifactPath = path.join(
     process.cwd(),
     "artifacts/contracts/FairRidePlatform.sol/FairRidePlatform.json"
   );
   const artifact = JSON.parse(fs.readFileSync(artifactPath, "utf8"));
 
-  const output = {
+  const deploymentData = {
     contractName: "FairRidePlatform",
     network: networkName,
     chainId: Number(networkInfo.chainId),
@@ -35,11 +27,25 @@ async function main() {
     abi: artifact.abi,
   };
 
+  // 1. Simpan di root
   fs.writeFileSync(
     path.join(process.cwd(), "deployed-contract.json"),
-    JSON.stringify(output, null, 2)
+    JSON.stringify(deploymentData, null, 2)
   );
-  console.log("Address & ABI disimpan ke ./deployed-contract.json");
+
+  // 2. Sinkronisasi otomatis ke folder frontend
+  const frontendContractDir = path.join(process.cwd(), "frontend/src/contracts");
+  fs.mkdirSync(frontendContractDir, { recursive: true });
+  fs.writeFileSync(
+    path.join(frontendContractDir, "FairRidePlatform.json"),
+    JSON.stringify(deploymentData, null, 2)
+  );
+
+  console.log("--------------------------------------------------");
+  console.log(`FairRidePlatform Address : ${contractAddress}`);
+  console.log(`Chain ID                 : ${networkInfo.chainId}`);
+  console.log("ABI & Address tersinkron ke frontend/src/contracts/FairRidePlatform.json");
+  console.log("--------------------------------------------------");
 }
 
 main().catch((error) => {
