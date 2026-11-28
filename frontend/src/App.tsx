@@ -23,7 +23,7 @@ export default function App() {
   const [chainId, setChainId] = useState<number | null>(null);
 
   const [rpcInput, setRpcInput] = useState<string>(
-    import.meta.env.VITE_RPC_URL || `http://${window.location.hostname}:8545`
+    import.meta.env.VITE_RPC_URL || `${window.location.origin}/rpc`
   );
   const [contractAddress, setContractAddress] = useState<string>(contractMeta.address || "");
 
