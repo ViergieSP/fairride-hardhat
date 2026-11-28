@@ -95,7 +95,7 @@ export function PassengerPanel({
               </label>
               <input
                 type="number"
-                step="0.001"
+                step="any"
                 min="0.0001"
                 required
                 value={fareEth}
