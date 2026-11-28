@@ -195,7 +195,7 @@ export default function App() {
     actionKey: string,
     successTitle: string,
     fn: (contract: ethers.Contract) => Promise<ethers.TransactionResponse>
-  ) => {
+  ): Promise<boolean> => {
     setPendingTx(actionKey);
     try {
       const contract = await getWriteContract();
@@ -204,15 +204,21 @@ export default function App() {
       await tx.wait();
       pushToast("success", successTitle);
       await syncBlockchainData();
+      return true;
     } catch (err) {
       pushToast("error", "Transaksi Ditolak / Gagal", parseWeb3Error(err));
+      return false;
     } finally {
       setPendingTx(null);
     }
   };
 
-  const handleRequestTrip = async (pickup: string, destination: string, fareEth: string) => {
-    await runTransaction("request", "Order Dibuat & Dana Escrow Terkunci!", (c) =>
+  const handleRequestTrip = async (
+    pickup: string,
+    destination: string,
+    fareEth: string
+  ): Promise<boolean> => {
+    return runTransaction("request", "Order Dibuat & Dana Escrow Terkunci!", (c) =>
       c.requestTrip(pickup, destination, { value: ethers.parseEther(fareEth) })
     );
   };

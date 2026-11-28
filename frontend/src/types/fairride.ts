@@ -33,6 +33,39 @@ export interface ToastMessage {
   detail?: string;
 }
 
+export interface Coordinates {
+  lat: number;
+  lng: number;
+}
+
+export interface MapLocation {
+  label: string;
+  coords: Coordinates | null;
+}
+
+export interface RouteSummary {
+  distanceKm: number;
+  durationMin: number;
+  coordinates: [number, number][]; // [lat, lng][]
+  isRoadRoute: boolean;
+}
+
+export interface GeocodingSuggestion {
+  label: string;
+  sublabel: string;
+  coords: Coordinates;
+}
+
+export interface MapTripOverlay {
+  tripId: bigint;
+  pickup: MapLocation;
+  destination: MapLocation;
+  status: TripStatus;
+  fareEth: string;
+  passengerShort: string;
+  driverShort: string;
+}
+
 interface EthereumProvider extends Eip1193Provider {
   on?: (event: string, listener: (...args: unknown[]) => void) => void;
   removeListener?: (event: string, listener: (...args: unknown[]) => void) => void;

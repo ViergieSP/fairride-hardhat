@@ -1,7 +1,15 @@
-import { useState, type FormEvent } from "react";
-import { Search, Star, Shield, Lock } from "lucide-react";
-import { TripStatus, type DriverReputation, type TripItem } from "../types/fairride";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { Search, Star, Shield, Lock, MapPin, Route, Clock } from "lucide-react";
+import {
+  TripStatus,
+  type DriverReputation,
+  type RouteSummary,
+  type TripItem,
+} from "../types/fairride";
+import { useResolvedTrips } from "../hooks/useResolvedTrips";
+import { fetchDrivingRoute, parseLocation } from "../utils/map";
 import { formatEth, getStatusMeta, shortenAddress, ZERO_ADDRESS } from "../utils/web3";
+import { RideMap } from "./RideMap";
 
 interface ExplorerPanelProps {
   account: string | null;
@@ -29,8 +37,43 @@ export function ExplorerPanel({
     data: DriverReputation;
   } | null>(null);
 
-  const filteredTrips =
-    filter === "ALL" ? trips : trips.filter((t) => t.status === filter);
+  const [selectedTripId, setSelectedTripId] = useState<bigint | null>(null);
+  const [selectedRoute, setSelectedRoute] = useState<RouteSummary | null>(null);
+
+  const filteredTrips = useMemo(
+    () => (filter === "ALL" ? trips : trips.filter((t) => t.status === filter)),
+    [filter, trips]
+  );
+
+  const resolvedTrips = useResolvedTrips(filteredTrips);
+
+  const selectedOverlay = useMemo(
+    () => resolvedTrips.find((t) => t.tripId === selectedTripId) ?? null,
+    [resolvedTrips, selectedTripId]
+  );
+
+  const selectedPickupCoords = selectedOverlay?.pickup.coords ?? null;
+  const selectedDestCoords = selectedOverlay?.destination.coords ?? null;
+
+  useEffect(() => {
+    if (!selectedPickupCoords || !selectedDestCoords) {
+      setSelectedRoute(null);
+      return;
+    }
+
+    const controller = new AbortController();
+    fetchDrivingRoute(selectedPickupCoords, selectedDestCoords, controller.signal)
+      .then((res) => {
+        if (!controller.signal.aborted) {
+          setSelectedRoute(res);
+        }
+      })
+      .catch(() => {
+        // Dibatalkan saat memilih order lain
+      });
+
+    return () => controller.abort();
+  }, [selectedPickupCoords, selectedDestCoords]);
 
   const isOwner =
     account !== null &&
@@ -136,11 +179,71 @@ export function ExplorerPanel({
             ) : (
               <div className="flex items-center gap-1.5 rounded-xl bg-slate-100 px-3 py-2 text-[11px] text-slate-500">
                 <Lock className="h-3.5 w-3.5" />
-                <span>Model FairRide menerapkan 0% komisi; seluruh tarif langsung cair ke pengemudi.</span>
+                <span>
+                  Model FairRide menerapkan 0% komisi; seluruh tarif langsung cair ke pengemudi.
+                </span>
               </div>
             )}
           </div>
         </div>
+      </div>
+
+      <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="text-base font-bold text-slate-900">
+              Peta Sebaran Perjalanan On-Chain
+            </h2>
+            <p className="text-xs text-slate-500">
+              Klik pin perjalanan atau baris pada tabel ledger untuk menyorot rute perjalanan.
+            </p>
+          </div>
+          {selectedOverlay && (
+            <button
+              type="button"
+              onClick={() => setSelectedTripId(null)}
+              className="rounded-lg bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-200"
+            >
+              Tampilkan Semua Pin
+            </button>
+          )}
+        </div>
+
+        <RideMap
+          heightClass="h-[320px]"
+          trips={resolvedTrips}
+          selectedTripId={selectedTripId}
+          onSelectTrip={(id) =>
+            setSelectedTripId((prev) => (prev === id ? null : id))
+          }
+          selectedTripRoute={selectedRoute ? selectedRoute.coordinates : null}
+          selectedTripIsRoad={Boolean(selectedRoute?.isRoadRoute)}
+        />
+
+        {selectedOverlay && (
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-slate-50 px-4 py-2.5 text-xs">
+            <div className="flex items-center gap-2 font-semibold text-slate-800">
+              <span className="rounded bg-slate-900 px-2 py-0.5 font-mono text-white">
+                #{selectedOverlay.tripId.toString()}
+              </span>
+              <span>
+                {selectedOverlay.pickup.label} → {selectedOverlay.destination.label}
+              </span>
+            </div>
+            {selectedRoute && (
+              <div className="flex items-center gap-3 text-slate-600">
+                <span className="inline-flex items-center gap-1">
+                  <Route className="h-3.5 w-3.5 text-indigo-600" />
+                  {selectedRoute.distanceKm.toFixed(1)} km
+                </span>
+                <span className="inline-flex items-center gap-1">
+                  <Clock className="h-3.5 w-3.5 text-indigo-600" />
+                  ~{selectedRoute.durationMin} mnt
+                </span>
+              </div>
+            )}
+          </div>
+        )}
       </div>
 
       <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
@@ -196,13 +299,40 @@ export function ExplorerPanel({
               ) : (
                 filteredTrips.map((trip) => {
                   const meta = getStatusMeta(trip.status);
+                  const overlay = resolvedTrips.find((r) => r.tripId === trip.tripId);
+                  const pickupText =
+                    overlay?.pickup.label ?? parseLocation(trip.pickupLocation).label;
+                  const destText =
+                    overlay?.destination.label ?? parseLocation(trip.destination).label;
+                  const isSelected = selectedTripId === trip.tripId;
+                  const hasCoords = Boolean(
+                    overlay?.pickup.coords || overlay?.destination.coords
+                  );
+
                   return (
-                    <tr key={trip.tripId.toString()} className="hover:bg-slate-50/70">
+                    <tr
+                      key={trip.tripId.toString()}
+                      onClick={() =>
+                        setSelectedTripId((prev) =>
+                          prev === trip.tripId ? null : trip.tripId
+                        )
+                      }
+                      className={`cursor-pointer transition ${
+                        isSelected ? "bg-indigo-50/70" : "hover:bg-slate-50/70"
+                      }`}
+                    >
                       <td className="py-3 pr-4 font-mono font-bold text-slate-800">
                         #{trip.tripId.toString()}
                       </td>
                       <td className="py-3 pr-4 font-medium text-slate-800">
-                        {trip.pickupLocation} → {trip.destination}
+                        <div className="flex items-center gap-1.5">
+                          {hasCoords && (
+                            <MapPin className="h-3.5 w-3.5 shrink-0 text-emerald-600" />
+                          )}
+                          <span>
+                            {pickupText} → {destText}
+                          </span>
+                        </div>
                       </td>
                       <td className="py-3 pr-4 font-mono text-slate-600">
                         {shortenAddress(trip.passenger)}

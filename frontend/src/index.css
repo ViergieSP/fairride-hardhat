@@ -5,3 +5,32 @@
     @apply bg-slate-50 text-slate-900 antialiased;
   }
 }
+
+.leaflet-container {
+  font-family: inherit;
+  isolation: isolate;
+  z-index: 0;
+}
+
+.leaflet-container img {
+  max-width: none !important;
+}
+
+@keyframes fairride-pulse {
+  0% {
+    transform: scale(0.95);
+    box-shadow: 0 0 0 0 rgba(14, 165, 233, 0.65);
+  }
+  70% {
+    transform: scale(1);
+    box-shadow: 0 0 0 12px rgba(14, 165, 233, 0);
+  }
+  100% {
+    transform: scale(0.95);
+    box-shadow: 0 0 0 0 rgba(14, 165, 233, 0);
+  }
+}
+
+.fairride-gps-dot {
+  animation: fairride-pulse 2s infinite;
+}
